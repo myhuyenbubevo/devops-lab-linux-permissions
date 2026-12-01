@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# fix.sh - puts every file and folder of /srv/clippy back to a safe state.
+# fix.sh - puts every file and folder of $B back to a safe state.
 # Run it with:  sudo ./fix.sh        (you can run it as many times as you like)
 #
 # How to fill it in:
@@ -20,34 +20,60 @@ chown root:clippy "$B/config" "$B/config/app.env"   # owner root, group clippy
 chmod 750 "$B/config"                               # folder: root rwx, clippy r-x (can enter), others nothing
 chmod 640 "$B/config/app.env"                       # file:   root rw-, clippy r-- (can read), others nothing
 
-# --- 1. The top of the tree: /srv/clippy itself and deploy-error.log ------------------
-# Goal: only root can change /srv/clippy. The error log belongs to root, group devs, and others cannot read it.
+# --- 1. The top of the tree: $B itself and deploy-error.log ------------------
+# Goal: only root can change deploy-error.log. The error log belongs to root, group devs, and others cannot read it.
 # TODO
+sudo chown root:root "$B"
+sudo chmod 755 "$B"
 
+sudo chown root:devs "$B/deploy-error.log"
+sudo chmod 640 "$B/deploy-error.log"
 # --- 2. app/ (the code) ---------------------------------------------------------------
 # Goal: root owns all of it. Everyone can walk through the folders (so deploy can reach v1).
 #       The app (group clippy) can READ main.py but cannot change it.
 # TODO
+sudo chown root:root "$B/app" "$B/app/releases" "$B/app/releases/v1"
+sudo chmod 755 "$B/app" "$B/app/releases" "$B/app/releases/v1"
+
+sudo chown root:clippy "$B/app/releases/v1/main.py"
+sudo chmod 640 "$B/app/releases/v1/main.py"
 
 # --- 3. logs/ -------------------------------------------------------------------------
 # Goal: owner clippy, group devs, mode 2775 (the 2 is the SGID bit: new files get the group devs).
 #       Every file already inside logs/ (app.log, and any test files you create) must be clippy:devs with mode 664.
 # TODO
+sudo chown clippy:devs $B/logs
+sudo chmod 2775 $B/logs
+
+sudo chown clippy:devs $B/logs/*
+sudo chmod 664 $B/logs/* 
 
 # --- 4. scripts/ and scripts/deploy.sh -------------------------------------------------
 # Goal: owner root, group devs. Developers can run deploy.sh, only root can change it, others nothing.
 # TODO
+sudo chown root:devs $B/scripts
+sudo chmod 750 $B/scripts
 
+sudo chown root:devs $B/scripts/deploy.sh
+sudo chmod 750 $B/scripts/deploy.sh
 # --- 5. keys/ and keys/deploy_key ------------------------------------------------------
 # Goal: owner deploy, group deploy. Only deploy can even look inside keys/. The key file is 600.
 # TODO
+sudo chown deploy:deploy $B/keys
+sudo chmod 700 $B/keys
 
+sudo chown deploy:deploy $B/keys/deploy_key
+sudo chmod 600 $B/keys/deploy_key
 # --- 6. data/ --------------------------------------------------------------------------
 # Goal: owner clippy, group clippy. Only the app can use it.
 # TODO
-
+sudo chown clippy:clippy $B/data
+sudo chmod 700 $B/data
 # --- 7. backups/ and backups/dump ------------------------------------------------------
 # Goal: owner root, group root. dump must NOT be setuid any more (no 4 in front of its mode).
 # TODO
+sudo chown root:root $B/backups
+sudo chown root:root $B/backups/dump
 
+sudo chmod u-s $B/backups/dump
 echo "fix.sh finished. Now run: sudo ./verify.sh"
